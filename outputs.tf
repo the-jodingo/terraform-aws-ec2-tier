@@ -1,54 +1,49 @@
-output "vpc_id" {
-  description = "VPC ID"
-  value       = aws_vpc.main.id
-}
-
-output "vpc_cidr" {
-  description = "VPC CIDR block"
-  value       = aws_vpc.main.cidr_block
-}
-
-output "public_subnets" {
-  description = "List of public subnet IDs"
-  value       = aws_subnet.public[*].id
-}
-
-output "private_subnets" {
-  description = "List of private subnet IDs"
-  value       = aws_subnet.private[*].id
+output "app_url" {
+  description = "Open this in a browser"
+  value       = var.certificate_arn == "" ? "http://${module.alb.dns_name}" : "https://${module.alb.dns_name}"
 }
 
 output "alb_dns_name" {
-  description = "Application Load Balancer DNS name"
-  value       = aws_lb.alb.dns_name
+  description = "DNS name of the load balancer"
+  value       = module.alb.dns_name
 }
 
-output "alb_arn" {
-  description = "Application Load Balancer ARN"
-  value       = aws_lb.alb.arn
+output "vpc_id" {
+  description = "VPC ID"
+  value       = module.network.vpc_id
 }
 
-output "rds_endpoint" {
-  description = "RDS database endpoint"
-  value       = aws_db_instance.main.endpoint
+output "public_subnet_ids" {
+  description = "Public subnets (load balancer, NAT gateway)"
+  value       = module.network.public_subnet_ids
 }
 
-output "rds_port" {
-  description = "RDS port"
-  value       = aws_db_instance.main.port
+output "app_subnet_ids" {
+  description = "Private app subnets (EC2 instances)"
+  value       = module.network.app_subnet_ids
 }
 
-output "security_group_ids" {
-  description = "Web/application tier security group IDs"
-  value       = aws_security_group.web-tier[*].id
+output "db_subnet_ids" {
+  description = "Private database subnets (no internet route)"
+  value       = module.network.db_subnet_ids
 }
 
 output "asg_name" {
-  description = "Application Load Balancer name"
-  value       = aws_autoscaling_group.app-tiers.name
+  description = "Name of the app Auto Scaling group"
+  value       = module.app.asg_name
 }
 
-output "s3_bucket_name" {
-  description = "Log bucket name"
-  value       = aws_s3_bucket.logs.name
+output "rds_endpoint" {
+  description = "Database endpoint (reachable only from the app tier)"
+  value       = module.database.endpoint
+}
+
+output "db_secret_arn" {
+  description = "Secrets Manager secret that holds the generated database password"
+  value       = module.database.master_user_secret_arn
+}
+
+output "logs_bucket" {
+  description = "S3 bucket with the load balancer access logs"
+  value       = aws_s3_bucket.logs.bucket
 }

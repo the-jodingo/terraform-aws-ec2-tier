@@ -1,16 +1,18 @@
-# Ignore state files
+# Terraform working files and state
+.terraform/
 *.tfstate
 *.tfstate.*
-*.tfstate.json
-
-# Ignore provider credentials
-.env
-*.cer
-*.key
-
-# Ignore build artifacts
+crash.log
+crash.*.log
 *.tfplan
-*.tfplan.lock.info
+tfplan
 
-# VCS
-.git
+# Files that hold your own settings
+*.tfvars
+!terraform.tfvars.example
+backend.hcl
+
+# Keep the provider lock file: commit .terraform.lock.hcl after terraform init
+
+# OS
+.DS_Store

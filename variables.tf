@@ -1,131 +1,156 @@
+# --- General ---------------------------------------------------------------
+
 variable "aws_region" {
-  description = "AWS region to deploy resources"
+  description = "AWS region to deploy into"
   type        = string
-  default     = "us-west-2"
+  default     = "us-east-1"
+}
+
+variable "project_name" {
+  description = "Short name used in every resource name"
+  type        = string
+  default     = "three-tier"
 }
 
 variable "environment" {
-  description = "Environment name"
+  description = "Environment name, for example dev or prod"
   type        = string
   default     = "dev"
 }
 
-variable "app_name" {
-  description = "Application name"
-  type        = string
-  default     = "myapp"
+variable "tags" {
+  description = "Extra tags added to every resource"
+  type        = map(string)
+  default     = {}
 }
 
-variable "owner" {
-  description = "Owner contact"
-  type        = string
-  default     = "devops@company.com"
+variable "log_retention_days" {
+  description = "Days to keep VPC flow logs"
+  type        = number
+  default     = 365
 }
+
+# --- Network ---------------------------------------------------------------
 
 variable "vpc_cidr" {
-  description = "Base VPC CIDR block"
+  description = "CIDR block for the VPC"
   type        = string
-  default     = "10.0.0.0/16"
+  default     = "10.20.0.0/16"
 }
 
-variable "common_tags" {
-  description = "Common tags applied to all resources"
-  type        = map(string)
-  default = {
-    Department = "Platform"
-    ManagedBy  = "Terraform"
+variable "az_count" {
+  description = "Number of Availability Zones to use (2 or 3)"
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.az_count >= 2 && var.az_count <= 3
+    error_message = "az_count must be 2 or 3."
   }
 }
 
-# EC2 / ASG variables
+variable "single_nat_gateway" {
+  description = "Use one NAT gateway for all AZs (cheaper) instead of one per AZ (more resilient)"
+  type        = bool
+  default     = true
+}
+
+# --- Web / app tier --------------------------------------------------------
+
 variable "instance_type" {
   description = "EC2 instance type for the app tier"
   type        = string
-  default     = "t3.medium"
+  default     = "t3.micro"
 }
 
-variable "instance_count" {
-  description = "Desired number of instances in the ASG"
+variable "asg_min_size" {
+  description = "Minimum number of app instances"
   type        = number
   default     = 2
 }
 
-variable "ami_id" {
-  description = "AMI ID for the app tier (override for your environment)"
+variable "asg_max_size" {
+  description = "Maximum number of app instances"
+  type        = number
+  default     = 4
+}
+
+variable "asg_desired_capacity" {
+  description = "Number of app instances to start with"
+  type        = number
+  default     = 2
+}
+
+variable "cpu_target_percent" {
+  description = "Average CPU the Auto Scaling group keeps the instances at"
+  type        = number
+  default     = 50
+}
+
+variable "certificate_arn" {
+  description = "ACM certificate ARN for HTTPS. Leave empty to serve HTTP only."
   type        = string
   default     = ""
 }
 
-# RDS variables
+variable "alb_deletion_protection" {
+  description = "Protect the load balancer from deletion (turn on for production)"
+  type        = bool
+  default     = false
+}
+
+variable "logs_force_destroy" {
+  description = "Let terraform destroy delete the log bucket even when it holds logs (lab only)"
+  type        = bool
+  default     = true
+}
+
+# --- Database tier ---------------------------------------------------------
+
+variable "db_engine_version" {
+  description = "RDS for MySQL major version"
+  type        = string
+  default     = "8.4"
+}
+
 variable "db_instance_class" {
   description = "RDS instance class"
   type        = string
-  default     = "db.t3.medium"
+  default     = "db.t4g.micro"
+}
+
+variable "db_allocated_storage" {
+  description = "Initial database storage in GiB"
+  type        = number
+  default     = 20
 }
 
 variable "db_name" {
-  description = "RDS database name"
+  description = "Name of the database created on the instance"
   type        = string
   default     = "appdb"
 }
 
 variable "db_username" {
-  description = "RDS master username"
+  description = "Master user name. RDS generates and stores the password in Secrets Manager."
   type        = string
-  default     = "admin"
+  default     = "appadmin"
 }
 
-variable "db_password" {
-  description = "RDS master password (must be set in terraform.tfvars)"
-  type        = string
-  sensitive   = true
-}
-
-variable "db_port" {
-  description = "RDS port"
-  type        = number
-  default     = 3306
-}
-
-variable "db_allocated_storage" {
-  description = "RDS allocated storage in GB"
-  type        = number
-  default     = 20
-}
-
-variable "multi_az" {
-  description = "Enable RDS Multi-AZ"
+variable "db_multi_az" {
+  description = "Run a standby database in a second AZ (turn on for production)"
   type        = bool
   default     = false
 }
 
-# ALB variables
-variable "alb_enabled" {
-  description = "Enable Application Load Balancer"
+variable "db_deletion_protection" {
+  description = "Protect the database from deletion (turn on for production)"
   type        = bool
-  default     = true
+  default     = false
 }
 
-variable "alb_security_group_rules" {
-  description = "Ingress rules for the ALB security group"
-  type = list(object({
-    from_port   = number
-    to_port     = number
-    protocol    = string
-    cidr_blocks = string
-  }))
-  default = [
-    {
-      from_port   = 80
-      to_port     = 80
-      protocol    = "tcp"
-      cidr_blocks = "0.0.0.0/0"
-    },
-    {
-      from_port   = 443
-      to_port     = 443
-      protocol    = "tcp"
-      cidr_blocks = "0.0.0.0/0"
-    }
-  ]
+variable "db_skip_final_snapshot" {
+  description = "Skip the final snapshot on destroy (lab only; set false for production)"
+  type        = bool
+  default     = true
 }

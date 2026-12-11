@@ -1,0 +1,154 @@
+#!/bin/bash
+# Bootstraps an app instance (Amazon Linux 2023):
+# installs a small Python web app and runs it on port 80 as a non-root user.
+# Terraform fills in the values between dollar-braces before the instance boots.
+set -euo pipefail
+exec > >(tee /var/log/app-bootstrap.log) 2>&1
+
+dnf install -y python3 python3-pip
+
+useradd --system --home-dir /opt/app --shell /sbin/nologin app || true
+mkdir -p /opt/app
+python3 -m venv /opt/app/venv
+/opt/app/venv/bin/pip install --quiet pymysql boto3
+
+# Amazon RDS certificate bundle, so the app can verify the database's TLS certificate.
+curl -fsSL -o /opt/app/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+
+cat > /opt/app/app.env <<'ENV'
+DB_HOST=${db_host}
+DB_NAME=${db_name}
+DB_SECRET_ARN=${db_secret_arn}
+AWS_REGION=${region}
+ENV
+
+cat > /opt/app/app.py <<'PY'
+"""Three-tier demo app: web page, health check, and a live database check."""
+import json
+import os
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import boto3
+import pymysql
+
+IMDS = "http://169.254.169.254/latest"
+ACCESS_DENIED = 1045
+_secret = {}
+
+
+def metadata(path):
+    """Read instance metadata with IMDSv2 (token first)."""
+    try:
+        token_request = urllib.request.Request(
+            IMDS + "/api/token", method="PUT",
+            headers={"X-aws-ec2-metadata-token-ttl-seconds": "300"})
+        token = urllib.request.urlopen(token_request, timeout=2).read().decode()
+        request = urllib.request.Request(
+            IMDS + "/meta-data/" + path, headers={"X-aws-ec2-metadata-token": token})
+        return urllib.request.urlopen(request, timeout=2).read().decode()
+    except Exception:
+        return "unknown"
+
+
+INSTANCE_ID = metadata("instance-id")
+AZ = metadata("placement/availability-zone")
+
+
+def credentials():
+    """Database user and password from Secrets Manager, cached until RDS rotates them."""
+    if "value" not in _secret:
+        client = boto3.client("secretsmanager", region_name=os.environ["AWS_REGION"])
+        response = client.get_secret_value(SecretId=os.environ["DB_SECRET_ARN"])
+        _secret["value"] = json.loads(response["SecretString"])
+    return _secret["value"]
+
+
+def check_database():
+    for attempt in range(2):
+        creds = credentials()
+        try:
+            connection = pymysql.connect(
+                host=os.environ["DB_HOST"], user=creds["username"],
+                password=creds["password"], database=os.environ["DB_NAME"],
+                connect_timeout=5, ssl={"ca": "/opt/app/rds-ca.pem"})
+        except pymysql.err.OperationalError as error:
+            if error.args and error.args[0] == ACCESS_DENIED and attempt == 0:
+                _secret.clear()  # the password was rotated: fetch it again
+                continue
+            raise
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT VERSION(), NOW()")
+                version, now = cursor.fetchone()
+            return {"status": "connected", "mysql_version": version, "db_time": str(now)}
+        finally:
+            connection.close()
+    raise RuntimeError("could not connect to the database")
+
+
+PAGE = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Three-tier app on AWS</title></head>
+<body style="font-family: sans-serif; max-width: 40rem; margin: 3rem auto;">
+<h1>Three-tier app on AWS</h1>
+<p>This page was served by instance <b>{instance}</b> in <b>{az}</b>.</p>
+<p>Refresh a few times: the load balancer spreads requests across instances and zones.</p>
+<p><a href="/db">Check the database connection</a> &middot; <a href="/health">Health check</a></p>
+</body></html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, code, body, content_type):
+        data = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/health":
+            self.send(200, "ok\n", "text/plain")
+        elif self.path == "/db":
+            try:
+                result = check_database()
+                result.update(instance=INSTANCE_ID, az=AZ)
+                self.send(200, json.dumps(result), "application/json")
+            except Exception as error:
+                body = {"status": "error", "error": type(error).__name__, "detail": str(error)[:200]}
+                self.send(503, json.dumps(body), "application/json")
+        elif self.path == "/":
+            self.send(200, PAGE.format(instance=INSTANCE_ID, az=AZ), "text/html; charset=utf-8")
+        else:
+            self.send(404, "not found\n", "text/plain")
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 80), Handler).serve_forever()
+PY
+
+chown -R app:app /opt/app
+chmod 600 /opt/app/app.env
+
+cat > /etc/systemd/system/app.service <<'UNIT'
+[Unit]
+Description=Three-tier demo app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=app
+EnvironmentFile=/opt/app/app.env
+ExecStart=/opt/app/venv/bin/python /opt/app/app.py
+Restart=always
+RestartSec=3
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now app

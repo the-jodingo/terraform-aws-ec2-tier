@@ -1,0 +1,54 @@
+# Checkov configuration: findings this project accepts on purpose, each with a reason.
+# Add an entry only with a written justification.
+
+skip-check:
+  # --- Load balancer -------------------------------------------------------------
+  # The load balancer is the public entry point, so HTTP/HTTPS from 0.0.0.0/0 is the design.
+  # HTTP redirects to HTTPS as soon as certificate_arn is set.
+  - CKV_AWS_260
+  - CKV_AWS_2
+  - CKV_AWS_103
+  - CKV2_AWS_20
+  # WAF costs about $5/month plus per-rule fees; worth adding in production, out of scope for the lab.
+  - CKV2_AWS_28
+  # Deletion protection is a variable (alb_deletion_protection), off by default so the lab tears down cleanly.
+  - CKV_AWS_150
+
+  # --- Log bucket --------------------------------------------------------------------
+  # ALB access logs support only SSE-S3 (AES256), not KMS.
+  - CKV_AWS_145
+  # This bucket is the access-log destination; logging it to itself or another bucket adds nothing here.
+  - CKV_AWS_18
+  # Cross-region replication and event notifications are not needed for 90-day access logs.
+  - CKV_AWS_144
+  - CKV2_AWS_62
+
+  # --- Logs ----------------------------------------------------------------------------
+  # Flow logs use the CloudWatch Logs default encryption; a customer-managed key adds cost and a key policy to maintain.
+  - CKV_AWS_158
+
+  # --- Database -------------------------------------------------------------------------
+  # Multi-AZ and deletion protection are variables (db_multi_az, db_deletion_protection),
+  # off by default for lab cost and clean teardown. Turn both on for production.
+  - CKV_AWS_157
+  - CKV_AWS_293
+  # Enhanced Monitoring and Performance Insights add cost; CloudWatch metrics and the exported logs cover the lab.
+  - CKV_AWS_118
+  - CKV_AWS_353
+  - CKV_AWS_354
+  # Query logging (general_log) is expensive and noisy; error and slow-query logs are exported instead.
+  - CKV2_AWS_30
+
+  # --- EC2 ------------------------------------------------------------------------------
+  # Detailed (1-minute) monitoring costs extra per instance; 5-minute metrics drive the scaling policy fine for the lab.
+  - CKV_AWS_126
+  # TLS ends at the load balancer; the hop to the instances stays inside private subnets.
+  - CKV_AWS_378
+
+  # --- Checkov limits ---------------------------------------------------------------------
+  # The security groups are attached through module outputs (ALB, launch template, RDS);
+  # Checkov does not follow those references across modules, so it reports them as unattached.
+  - CKV2_AWS_5
+  # The module takes the first az_count zones of a sorted list; new zones sort after the
+  # existing ones, so the chosen set does not change.
+  - CKV_AWS_394
