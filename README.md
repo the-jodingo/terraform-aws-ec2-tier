@@ -15,6 +15,8 @@ A small Python app on each instance proves the whole path works: `/` shows
 which instance and Availability Zone served the request, and `/db` opens a
 TLS connection to MySQL and returns the server version.
 
+![Animated architecture diagram: AWS Three-Tier Web App](docs/images/architecture.svg)
+
 ## Architecture
 
 ```mermaid
