@@ -15,74 +15,9 @@ A small Python app on each instance proves the whole path works: `/` shows
 which instance and Availability Zone served the request, and `/db` opens a
 TLS connection to MySQL and returns the server version.
 
-![Animated architecture diagram: AWS Three-Tier Web App](docs/images/architecture.svg)
-
 ## Architecture
 
-```mermaid
-flowchart TB
-    user["Browser"] -- "HTTP :80 / HTTPS :443" --> alb
-
-    subgraph vpc["VPC 10.20.0.0/16"]
-        igw["Internet gateway"]
-        subgraph azA["Availability Zone A"]
-            pubA["Public subnet 10.20.0.0/24"]
-            appA["App subnet 10.20.10.0/24<br/>EC2 (ASG)"]
-            dbA["DB subnet 10.20.20.0/24<br/>RDS MySQL primary"]
-        end
-        subgraph azB["Availability Zone B"]
-            pubB["Public subnet 10.20.1.0/24"]
-            appB["App subnet 10.20.11.0/24<br/>EC2 (ASG)"]
-            dbB["DB subnet 10.20.21.0/24<br/>(standby if Multi-AZ)"]
-        end
-        alb["Application Load Balancer<br/>sg-alb: 80, 443 from internet"]
-        nat["NAT gateway<br/>(in public subnet A)"]
-    end
-
-    alb --- pubA
-    alb --- pubB
-    alb -- ":80 to sg-app" --> appA
-    alb -- ":80 to sg-app" --> appB
-    appA -- ":3306 to sg-db, TLS" --> dbA
-    appB -- ":3306 to sg-db, TLS" --> dbA
-    appA -- "HTTPS out" --> nat
-    appB -- "HTTPS out" --> nat
-    nat --> igw
-    igw --> internet["Internet<br/>packages, Secrets Manager, SSM"]
-    alb -. "access logs" .-> s3[("S3 log bucket<br/>SSE-S3, 90-day expiry")]
-    vpc -. "rejected traffic" .-> flow[("CloudWatch Logs<br/>VPC flow logs")]
-```
-
-What happens on a request to `/db`:
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant ALB as Load balancer
-    participant EC2 as App instance
-    participant SM as Secrets Manager
-    participant DB as RDS MySQL
-    B->>ALB: GET /db
-    ALB->>EC2: Forward to a healthy instance (any AZ)
-    EC2->>SM: GetSecretValue (first request only, then cached)
-    SM-->>EC2: username, password
-    EC2->>DB: Connect over TLS, SELECT VERSION(), NOW()
-    DB-->>EC2: 8.4.x, server time
-    EC2-->>ALB: 200 JSON (instance ID, AZ, MySQL version)
-    ALB-->>B: 200 JSON
-```
-
-How a change gets to AWS:
-
-```mermaid
-flowchart LR
-    edit["Edit .tf files"] --> check["make check<br/>fmt · validate · tflint · Checkov"]
-    check --> plan["make plan<br/>or Jenkins: Plan stage"]
-    plan --> review{"Read the plan"}
-    review -- "looks right" --> apply["make apply<br/>or Jenkins: Approve, then Apply"]
-    review -- "surprise" --> edit
-    apply --> state[("S3 state bucket<br/>versioned, native locking")]
-```
+![Animated architecture diagram: AWS Three-Tier Web App](docs/images/architecture.svg)
 
 ## What it creates
 
