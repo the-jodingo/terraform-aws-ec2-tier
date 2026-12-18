@@ -1,5 +1,7 @@
 # Terraform AWS Three-Tier Web App
 
+[![CI](https://github.com/the-jodingo/terraform-aws-ec2-tier/actions/workflows/ci.yml/badge.svg)](https://github.com/the-jodingo/terraform-aws-ec2-tier/actions/workflows/ci.yml)
+
 Terraform modules that build a classic three-tier web application on AWS:
 
 1. **Web tier:** an internet-facing Application Load Balancer in public subnets
@@ -46,6 +48,8 @@ TLS connection to MySQL and returns the server version.
 ├── bootstrap/        # one-time: S3 bucket for Terraform state
 ├── Makefile          # make check / plan / apply / destroy
 ├── Jenkinsfile       # the same checks, plus plan, approval, apply
+├── .github/workflows/ci.yml  # public CI: the same checks on every push and pull request
+├── .terraform.lock.hcl       # pinned AWS provider version and checksums (also in bootstrap/)
 ├── .checkov.yaml     # reviewed Checkov skips, each with a reason
 └── .tflint.hcl
 ```
@@ -115,8 +119,12 @@ make check
 ```
 
 `make check` runs `terraform fmt -check`, `terraform validate`, `tflint`, and
-Checkov. Fix anything it reports before you plan. After the first `make init`,
-commit `.terraform.lock.hcl` so every run uses the same provider versions.
+Checkov. Fix anything it reports before you plan. GitHub Actions runs the
+same checks on every push and pull request (see the badge at the top).
+
+`.terraform.lock.hcl` pins the AWS provider (6.75.0) and its checksums, so
+every run, on any machine, uses the same provider build. To move to a newer
+version, run `terraform init -upgrade` and commit the updated lock file.
 
 ### 8. Plan
 
