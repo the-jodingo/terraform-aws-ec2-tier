@@ -1,6 +1,10 @@
-# Latest Amazon Linux 2023 AMI, looked up at plan time.
+# Latest Amazon Linux 2023 AMI for the instance type's CPU (t3 is x86_64, t4g is arm64), looked up at plan time.
+data "aws_ec2_instance_type" "app" {
+  instance_type = var.instance_type
+}
+
 data "aws_ssm_parameter" "al2023" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${contains(data.aws_ec2_instance_type.app.supported_architectures, "arm64") ? "arm64" : "x86_64"}"
 }
 
 # --- Instance role: Session Manager access (no SSH keys, no port 22) and

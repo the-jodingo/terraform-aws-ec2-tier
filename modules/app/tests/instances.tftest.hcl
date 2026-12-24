@@ -56,3 +56,35 @@ run "boot_script_is_fully_rendered" {
     error_message = "The boot script did not receive the secret ARN."
   }
 }
+
+run "x86_instances_get_an_x86_image" {
+  command = plan
+
+  override_data {
+    target = data.aws_ec2_instance_type.app
+    values = { supported_architectures = ["x86_64"] }
+  }
+
+  assert {
+    condition     = endswith(data.aws_ssm_parameter.al2023.name, "-x86_64")
+    error_message = "An x86 instance type needs an x86 image."
+  }
+}
+
+run "graviton_instances_get_an_arm_image" {
+  command = plan
+
+  variables {
+    instance_type = "t4g.micro"
+  }
+
+  override_data {
+    target = data.aws_ec2_instance_type.app
+    values = { supported_architectures = ["arm64"] }
+  }
+
+  assert {
+    condition     = endswith(data.aws_ssm_parameter.al2023.name, "-arm64")
+    error_message = "A Graviton instance type needs an ARM image."
+  }
+}
