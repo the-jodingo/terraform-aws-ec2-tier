@@ -73,12 +73,22 @@ variable "asg_max_size" {
   description = "Maximum number of app instances"
   type        = number
   default     = 4
+
+  validation {
+    condition     = var.asg_min_size <= var.asg_max_size
+    error_message = "asg_max_size must not be smaller than asg_min_size."
+  }
 }
 
 variable "asg_desired_capacity" {
   description = "Number of app instances to start with"
   type        = number
   default     = 2
+
+  validation {
+    condition     = var.asg_desired_capacity >= var.asg_min_size && var.asg_desired_capacity <= var.asg_max_size
+    error_message = "asg_desired_capacity must be between asg_min_size and asg_max_size."
+  }
 }
 
 variable "cpu_target_percent" {
