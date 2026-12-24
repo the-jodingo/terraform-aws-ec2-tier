@@ -26,7 +26,7 @@ env:
 
 jobs:
   terraform:
-    name: fmt, validate, tflint, Checkov
+    name: fmt, validate, test, tflint, Checkov
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +45,9 @@ jobs:
             terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$dir" validate
           done
+
+      - name: terraform test (modules, mocked AWS)
+        run: make test
 
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
