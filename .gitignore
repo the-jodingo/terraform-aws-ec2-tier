@@ -16,3 +16,6 @@ backend.hcl
 
 # OS
 .DS_Store
+
+# Modules are tested on their own; the root module holds the provider lock file.
+modules/*/.terraform.lock.hcl
