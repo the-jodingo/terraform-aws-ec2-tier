@@ -46,7 +46,7 @@ TLS connection to MySQL and returns the server version.
 │   ├── app/          # launch template, ASG, scaling policy, IAM, user_data.sh.tftpl
 │   └── database/     # RDS MySQL, subnet group, parameter group
 ├── bootstrap/        # one-time: S3 bucket for Terraform state
-├── Makefile          # make check / plan / apply / destroy
+├── Makefile          # make check / test / plan / apply / destroy
 ├── Jenkinsfile       # the same checks, plus plan, approval, apply
 ├── .github/workflows/ci.yml  # public CI: the same checks on every push and pull request
 ├── .terraform.lock.hcl       # pinned AWS provider version and checksums (also in bootstrap/)
@@ -118,7 +118,7 @@ make init
 make check
 ```
 
-`make check` runs `terraform fmt -check`, `terraform validate`, `tflint`, and
+`make check` runs `terraform fmt -check`, `terraform validate`, `terraform test`, `tflint`, and
 Checkov. Fix anything it reports before you plan. GitHub Actions runs the
 same checks on every push and pull request (see the badge at the top).
 

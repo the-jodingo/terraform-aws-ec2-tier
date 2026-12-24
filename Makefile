@@ -1,7 +1,7 @@
 # Usage: make help
 # Checks need terraform; `make lint` needs tflint; `make scan` needs checkov (pip install checkov).
 
-.PHONY: help bootstrap init fmt validate lint scan check plan apply destroy
+.PHONY: help bootstrap init fmt validate test lint scan check plan apply destroy
 
 help: ## List targets
 	@grep -E '^[a-z]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -19,6 +19,10 @@ validate: ## Validate without touching the backend
 	terraform init -backend=false -input=false >/dev/null
 	terraform validate
 
+test: ## Module tests against a mocked AWS provider
+	@set -e; for d in $(patsubst %/tests/,%,$(wildcard modules/*/tests/)); do echo "==> $$d"; \
+	  terraform -chdir=$$d init -backend=false -input=false >/dev/null; terraform -chdir=$$d test; done
+
 lint: ## tflint with the AWS ruleset
 	tflint --init
 	tflint --recursive
@@ -26,7 +30,7 @@ lint: ## tflint with the AWS ruleset
 scan: ## Checkov static security scan (reviewed skips in .checkov.yaml)
 	checkov -d . --framework terraform --config-file .checkov.yaml --compact --quiet
 
-check: fmt validate lint scan ## Every check, no AWS credentials needed
+check: fmt validate test lint scan ## Every check, no AWS credentials needed
 
 plan: ## Plan against your AWS account
 	terraform plan -out=tfplan
