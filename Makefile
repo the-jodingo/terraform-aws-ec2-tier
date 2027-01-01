@@ -15,9 +15,9 @@ init: ## Connect to the S3 backend described in backend.hcl
 fmt: ## Fail if any .tf file is not formatted
 	terraform fmt -check -recursive
 
-validate: ## Validate without touching the backend
-	terraform init -backend=false -input=false >/dev/null
-	terraform validate
+validate: ## Validate the stack and bootstrap/ without touching the backend
+	@set -e; for d in . bootstrap; do echo "==> $$d"; \
+	  terraform -chdir=$$d init -backend=false -input=false >/dev/null; terraform -chdir=$$d validate; done
 
 test: ## Module tests against a mocked AWS provider
 	@set -e; for d in $(patsubst %/tests/,%,$(wildcard modules/*/tests/)); do echo "==> $$d"; \

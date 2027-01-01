@@ -37,9 +37,12 @@ pipeline {
 
         stage('Validate') {
             steps {
+                // -lockfile=readonly: fail if the committed .terraform.lock.hcl would change.
                 sh '''
-                    terraform init -backend=false -input=false
-                    terraform validate
+                    for dir in . bootstrap; do
+                        terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
+                        terraform -chdir="$dir" validate
+                    done
                 '''
             }
         }
