@@ -10,7 +10,8 @@ dnf install -y python3 python3-pip
 useradd --system --home-dir /opt/app --shell /sbin/nologin app || true
 mkdir -p /opt/app
 python3 -m venv /opt/app/venv
-/opt/app/venv/bin/pip install --quiet pymysql boto3
+# Exact versions: otherwise an instance that starts next month could run different code from its neighbours.
+/opt/app/venv/bin/pip install --quiet pymysql==1.2.4 boto3==1.42.97
 
 # Amazon RDS certificate bundle, so the app can verify the database's TLS certificate.
 curl -fsSL -o /opt/app/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
