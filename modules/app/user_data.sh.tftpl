@@ -26,6 +26,7 @@ cat > /opt/app/app.py <<'PY'
 """Three-tier demo app: web page, health check, and a live database check."""
 import json
 import os
+import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -116,8 +117,9 @@ class Handler(BaseHTTPRequestHandler):
                 result.update(instance=INSTANCE_ID, az=AZ)
                 self.send(200, json.dumps(result), "application/json")
             except Exception as error:
-                body = {"status": "error", "error": type(error).__name__, "detail": str(error)[:200]}
-                self.send(503, json.dumps(body), "application/json")
+                # The details name hosts, users and roles, so they go to the journal, not to visitors.
+                print("database check failed:", error, file=sys.stderr, flush=True)
+                self.send(503, json.dumps({"status": "error", "error": type(error).__name__}), "application/json")
         elif self.path == "/":
             self.send(200, PAGE.format(instance=INSTANCE_ID, az=AZ), "text/html; charset=utf-8")
         else:
