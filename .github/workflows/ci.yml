@@ -22,7 +22,7 @@ concurrency:
 env:
   TERRAFORM_VERSION: "1.17.3"
   TFLINT_VERSION: "v0.66.0"
-  CHECKOV_VERSION: "3.4.15"
+  CHECKOV_VERSION: "3.4.20"
 
 jobs:
   terraform:
