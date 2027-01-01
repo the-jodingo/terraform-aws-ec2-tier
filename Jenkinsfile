@@ -4,7 +4,8 @@
 // ACTION=apply also asks a person to approve the saved plan, then applies it.
 //
 // Jenkins setup:
-//   Plugins:      Pipeline, Git, Credentials Binding, AWS Credentials (CloudBees), Timestamper
+//   Plugins:      Pipeline, Git, Credentials Binding, AWS Credentials (CloudBees), Timestamper,
+//                 Workspace Cleanup
 //   Credentials:  'aws-terraform'  (AWS access key, or run the agent on EC2 with an instance role)
 //                 'tf-backend-hcl' (secret file: your backend.hcl)
 //                 'tf-tfvars'      (secret file: your terraform.tfvars)
@@ -21,6 +22,7 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
         timeout(time: 60, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
     environment {
